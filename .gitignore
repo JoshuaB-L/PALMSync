@@ -1,0 +1,32 @@
+# Personal configuration files
+palm_sync_v1_config.yaml
+*_config.yaml
+!palm_sync_example_config.yaml
+
+# Working files
+prompts.md
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.eggs/
+
+# Logs and state files
+*.log
+.merge_state.json
+sync_metrics.json
+sync_errors.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db

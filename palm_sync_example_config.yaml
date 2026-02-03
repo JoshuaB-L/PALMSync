@@ -1,0 +1,343 @@
+# =============================================================================
+# PALM Sync Tool - Example Configuration File
+# =============================================================================
+#
+# This is a tutorial configuration with realistic example values.
+# Copy this file and modify paths to match your environment.
+#
+# Quick Setup:
+#   1. Mount your HPC filesystem (see README.md for instructions)
+#   2. Copy this file: cp palm_sync_example_config.yaml my_sync_config.yaml
+#   3. Update the paths below to match your setup
+#   4. Run: python palm_sync_v1.py -c my_sync_config.yaml
+#
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# SOURCE CONFIGURATION
+# -----------------------------------------------------------------------------
+# Where to find PALM simulation data on your mounted HPC filesystem
+#
+# The full source path is constructed as:
+#   {mount_base}/{palm_base}/{jobs_dir}/{case_name}/
+#
+# Example: /mnt/hpc_mount/palm_25.10/current_version/JOBS/urban_study_001/
+
+source:
+  # Local mount point where HPC filesystem is mounted
+  # Common examples:
+  #   Linux:   /mnt/hpc_mount, /mnt/archer2, /home/user/hpc_data
+  #   macOS:   /Volumes/hpc_mount, ~/hpc_mount
+  #   WSL2:    /mnt/hpc_mount
+  mount_base: "/mnt/hpc_mount"
+
+  # Path to PALM installation directory (relative to mount_base)
+  # This varies by HPC system and PALM version:
+  #   ARCHER2: palm_25.10_merged/current_version
+  #   Generic: palm/current, palm_model/v25.10
+  palm_base: "palm_25.10/current_version"
+
+  # Jobs directory name (almost always "JOBS")
+  jobs_dir: "JOBS"
+
+# -----------------------------------------------------------------------------
+# DESTINATION CONFIGURATION
+# -----------------------------------------------------------------------------
+# Where to store synced data on your local machine
+
+destination:
+  # Local directory for synced simulation data
+  # Examples:
+  #   Linux:   /data/palm_simulations, /home/user/simulations
+  #   macOS:   /Users/username/simulations, /Volumes/ExternalDrive/palm
+  #   WSL2:    /mnt/d/palm_simulations (Windows D: drive)
+  #   Windows: C:\Users\username\simulations (if running natively)
+  base_path: "/data/palm_simulations"
+
+# -----------------------------------------------------------------------------
+# SIMULATION CASES
+# -----------------------------------------------------------------------------
+# List of simulation case names to synchronize
+# These must match directory names in the JOBS folder
+
+simulation_cases:
+  - "urban_canyon_01"        # Example: Urban canyon simulation
+  # - "urban_canyon_02"      # Uncomment to add more cases
+  # - "coastal_flow_01"
+  # - "industrial_site_01"
+
+# -----------------------------------------------------------------------------
+# DIRECTORIES TO SYNC
+# -----------------------------------------------------------------------------
+# Which subdirectories to synchronize for each case
+# Comment out directories you don't need to save bandwidth/storage
+
+sync_directories:
+  - "INPUT"       # Input configuration files (~KB, always useful)
+  - "LOG_FILES"   # Simulation logs (~MB, useful for debugging)
+  - "MONITORING"  # Monitoring/profiling data (~MB)
+  - "OUTPUT"      # NetCDF output files (GB-TB, main data)
+  # - "RESTART"   # Restart files - see restart_sync section below for fine control
+
+# -----------------------------------------------------------------------------
+# RESTART FILE SYNCHRONIZATION
+# -----------------------------------------------------------------------------
+# Fine-grained control over which restart files to sync
+# Restart files can be very large (multiple GB each)
+
+restart_sync:
+  # Set to true to enable restart file syncing
+  enabled: true
+
+  # Parent domain restart files (main simulation domain)
+  parent:
+    # Sync modes:
+    #   "all"  - Sync all restart files (uses most storage)
+    #   "last" - Sync only the latest restart file (minimum storage)
+    #   "list" - Sync specific files by number (flexible)
+    mode: "last"
+
+    # Only used when mode is "list"
+    # Specify restart file numbers (e.g., 003 = 3rd restart checkpoint)
+    # Useful for keeping checkpoints at specific simulation times
+    file_list: []  # Example: ["003", "007", "011", "015"]
+
+  # Child/nested domain restart files (if using nested domains)
+  child:
+    mode: "last"
+    file_list: []
+
+  # Advanced pattern matching (usually don't need to change)
+  advanced:
+    parent_pattern: "{case}_d3d"       # Pattern for parent restart files
+    child_pattern: "{case}_d3d_N02"    # Pattern for child restart files
+    file_extension: ""                  # Usually empty for PALM
+    source_dir: "RESTART"
+    dest_dir: "RESTART"
+
+# -----------------------------------------------------------------------------
+# OUTPUT FILE GROUP CONTROL
+# -----------------------------------------------------------------------------
+# Control which types of output files to sync and merge
+# Useful for saving bandwidth when you only need specific data types
+
+output_file_groups:
+  # Parent domain (main simulation)
+  parent:
+    # Sync mode: "all" syncs everything, "list" syncs only specified groups
+    sync_mode: "all"
+    # Groups to sync when sync_mode is "list":
+    # Common groups: 3d, av_3d, xy, xz, yz, av_xy, av_xz, av_yz, ts, pr, sp
+    sync_list: []
+
+    # Merge mode: "all" merges everything, "list" merges only specified groups
+    merge_mode: "all"
+    merge_list: []
+
+  # Child/nested domain (if present)
+  child:
+    sync_mode: "all"
+    sync_list: []
+    merge_mode: "all"
+    merge_list: []
+
+# Example: Only sync and merge 3D and averaged XY cross-sections:
+# output_file_groups:
+#   parent:
+#     sync_mode: "list"
+#     sync_list: ["3d", "av_xy", "ts"]
+#     merge_mode: "list"
+#     merge_list: ["3d", "av_xy"]
+
+# -----------------------------------------------------------------------------
+# SYNC SETTINGS
+# -----------------------------------------------------------------------------
+# Performance tuning for file synchronization
+
+sync:
+  # Number of parallel file copy workers
+  # Recommended: 4-8 for HDD, 8-16 for SSD, depends on network speed
+  max_workers: 8
+
+  # Files to process per batch
+  batch_size: 25
+
+  # Files larger than this (MB) use buffered copying
+  large_file_threshold: 50
+
+  # Buffer size (MB) for large file copies
+  # Larger = faster but uses more memory
+  buffer_size: 16
+
+  # Seconds between sync cycles (only used in continuous mode)
+  interval: 300
+
+  # Enable continuous monitoring (watches for new files)
+  # Set to true for ongoing simulations, false for completed ones
+  continuous_mode: false
+
+  # Verify file integrity with checksums (slower but safer)
+  # Recommended: false for trusted networks, true for unreliable connections
+  verify_integrity: false
+
+  # Checksum algorithm (only used if verify_integrity is true)
+  checksum_algorithm: "sha256"
+
+  # Use atomic file operations (prevents partial files on interruption)
+  atomic_operations: true
+
+  # Skip files that already exist and match
+  skip_identical: true
+
+# -----------------------------------------------------------------------------
+# MERGE SETTINGS
+# -----------------------------------------------------------------------------
+# NetCDF file merging configuration
+# Merges chunked files (case_3d.000.nc, case_3d.001.nc) into single files
+
+merge:
+  # Enable automatic merging of chunked NetCDF files
+  enabled: true
+
+  # Subdirectory name for merged output files
+  output_subdirectory: "merged_files"
+
+  # Parallel workers for merging
+  # IMPORTANT: Use 1 for large files (>5GB total) to avoid memory issues
+  max_workers: 1
+
+  # Dask chunk size strategy
+  chunk_size: "auto"
+
+  # Memory limit per worker in GB
+  # Set based on your available RAM: typically RAM / 4 for safety
+  memory_limit: 8
+
+  # Compression settings for merged files
+  compression:
+    # Compression level: 0 (none) to 9 (maximum)
+    # Recommended: 4 (good balance of speed and size)
+    complevel: 4
+    zlib: true
+    shuffle: true
+    fletcher32: false
+
+  # File patterns to exclude from merging
+  exclude_patterns:
+    - "*_merged.nc"
+    - "*.tmp"
+    - "*.backup"
+    - "*.lock"
+
+  # Validation of merged files
+  netcdf_validation:
+    # Validation levels: "basic" (fast), "standard", "comprehensive" (slow)
+    validation_level: "basic"
+    enabled: true
+
+  # Incremental merging (tracks what's already merged)
+  incremental:
+    enabled: true
+    state_file: ".merge_state.json"
+    detect_changes: true
+    verify_output: true
+
+  # Timeout settings for large merges
+  timeout_settings:
+    base_timeout_minutes: 30
+    minutes_per_gb: 10
+    max_timeout_minutes: 240
+
+# -----------------------------------------------------------------------------
+# LOGGING CONFIGURATION
+# -----------------------------------------------------------------------------
+
+logging:
+  # Log level: DEBUG, INFO, WARNING, ERROR, CRITICAL
+  level: "INFO"
+
+  # Log file location (relative to destination base_path)
+  file: "palm_sync.log"
+
+  # Maximum log file size in MB before rotation
+  max_size: 100
+
+  # Number of old log files to keep
+  backup_count: 5
+
+  # Log message format
+  format: "%(asctime)s - %(levelname)s - %(message)s"
+
+# -----------------------------------------------------------------------------
+# ERROR HANDLING
+# -----------------------------------------------------------------------------
+
+error_handling:
+  # Maximum retry attempts for failed operations
+  max_retries: 3
+
+  # Initial delay between retries (seconds, uses exponential backoff)
+  retry_delay: 5
+
+  # Continue processing other files if one fails
+  continue_on_error: true
+
+  # Separate error log file
+  error_log: "sync_errors.log"
+
+  # How to handle detected file corruption
+  corruption_handling:
+    enabled: true
+    # Actions: "skip" (ignore), "retry" (re-download), "quarantine" (move aside)
+    action: "retry"
+    quarantine_dir: "corrupted_files"
+    max_attempts: 3
+
+# -----------------------------------------------------------------------------
+# RESOURCE LIMITS
+# -----------------------------------------------------------------------------
+# Prevent the sync tool from overwhelming your system
+
+resources:
+  # Pause if CPU usage exceeds this percentage
+  max_cpu_percent: 80
+
+  # Pause if memory usage exceeds this percentage
+  max_memory_percent: 75
+
+  # Process priority (nice level): -20 (highest) to 19 (lowest)
+  # Recommended: 10 for background operation, 0 for foreground
+  nice_level: 10
+
+  # Disk space monitoring
+  disk_monitoring:
+    # Warn when free space drops below this percentage
+    min_free_percent: 10
+    # Stop sync when free space drops below this (GB)
+    min_free_gb: 20
+
+# -----------------------------------------------------------------------------
+# MONITORING
+# -----------------------------------------------------------------------------
+
+monitoring:
+  # Enable performance metrics collection
+  enabled: true
+
+  # Metrics file location (relative to destination base_path)
+  metrics_file: "sync_metrics.json"
+
+# -----------------------------------------------------------------------------
+# DEBUG OPTIONS
+# -----------------------------------------------------------------------------
+
+debug:
+  # Enable debug mode for troubleshooting
+  enabled: false
+
+  # Enable verbose output
+  verbose: false
+
+  # Dry run mode (simulate operations without executing)
+  # Useful for testing configuration before real sync
+  dry_run: false
